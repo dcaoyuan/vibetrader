@@ -106,7 +106,7 @@ class AxisY extends Component<AxisYProps, State> {
     plotLatestValue() {
         const yc = this.props.yc;
 
-        if (this.props.latestValue) {
+        if (this.props.latestValue && typeof this.props.latestValue.value === 'number' && Number.isFinite(this.props.latestValue.value)) {
             let value = this.props.latestValue.value
             const className = this.props.latestValue.isPositive ? "annot-positive" : "annot-negative"
 
@@ -122,6 +122,10 @@ class AxisY extends Component<AxisYProps, State> {
     }
 
     plotYValueLabel(y: number, value: number, className: string) {
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+            return <></>;
+        }
+
         const pathStyle = styleOfAnnot(className, this.props.colorScheme);
         const textStyle = styleOfAnnot(className, this.props.colorScheme, true);
 

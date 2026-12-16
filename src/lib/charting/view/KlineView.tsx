@@ -94,7 +94,7 @@ export class KlineView extends Component<ViewProps, ViewState> {
         if (latestTime !== undefined && latestTime > 0) {
             const kline = this.props.tvar.getByTime(latestTime);
 
-            if (kline !== undefined && kline instanceof Kline) {
+            if (kline !== undefined && kline instanceof Kline && typeof kline.close === 'number' && Number.isFinite(kline.close)) {
                 latestValue = {
                     value: kline.close,
                     isPositive: kline.close > kline.open,
