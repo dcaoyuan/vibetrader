@@ -79,22 +79,60 @@ export async function fetchYahooData(ticker: string, tframe: string, startTime: 
                 return undefined;
             })
             .then(data => {
-                const result = data.chart.result[0];
-                const timestamp = result.timestamp;
-                const quotes = result.indicators.quote[0];
+                const result = data?.chart?.result?.[0];
+                const timestamp = result?.timestamp;
+                const quotes = result?.indicators?.quote?.[0];
 
-                // convert Yahoo 'row' data to Candle
-                return timestamp === undefined
-                    ? []
-                    : timestamp.map((ts: number, i: number) => ({
-                        time: ts * 1000, // to ms 
-                        open: quotes.open[i],
-                        high: quotes.high[i],
-                        low: quotes.low[i],
-                        close: quotes.close[i],
-                        volume: quotes.volume[i]
-                    }))
+                if (!Array.isArray(timestamp) || !quotes) {
+                    return [];
+                }
 
+                const regularMarketPrice = result.meta?.regularMarketPrice;
+                const candles: Candle[] = [];
+
+                // convert Yahoo 'row' data to Candle, repairing latest missing close and filtering null bars
+                for (let i = 0; i < timestamp.length; i++) {
+                    const ts = timestamp[i];
+                    const open = quotes.open?.[i];
+                    let high = quotes.high?.[i];
+                    let low = quotes.low?.[i];
+                    let close = quotes.close?.[i];
+                    const volume = quotes.volume?.[i];
+
+                    if (
+                        i === timestamp.length - 1 &&
+                        (close === null || close === undefined) &&
+                        typeof regularMarketPrice === 'number' &&
+                        Number.isFinite(regularMarketPrice)
+                    ) {
+                        close = regularMarketPrice;
+                        if (typeof high === 'number' && Number.isFinite(high)) {
+                            high = Math.max(high, close);
+                        }
+                        if (typeof low === 'number' && Number.isFinite(low)) {
+                            low = Math.min(low, close);
+                        }
+                    }
+
+                    if (
+                        typeof ts === 'number' &&
+                        typeof open === 'number' && Number.isFinite(open) &&
+                        typeof high === 'number' && Number.isFinite(high) &&
+                        typeof low === 'number' && Number.isFinite(low) &&
+                        typeof close === 'number' && Number.isFinite(close)
+                    ) {
+                        candles.push({
+                            time: ts * 1000, // to ms
+                            open,
+                            high,
+                            low,
+                            close,
+                            volume: typeof volume === 'number' && Number.isFinite(volume) ? volume : 0
+                        });
+                    }
+                }
+
+                return candles;
             })
         )
 }

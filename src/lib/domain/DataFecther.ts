@@ -102,7 +102,13 @@ const fetchDataYahoo = async (baseSer: TSer, ticker: string, tframe: TFrame, tzo
         // console.log(`latestKline: ${new Date(latestKline.time)}, ${latestKline.close}`)
 
         for (const k of klines) {
-            if (k && k.time) {
+            if (
+                k && k.time &&
+                Number.isFinite(k.open) &&
+                Number.isFinite(k.high) &&
+                Number.isFinite(k.low) &&
+                Number.isFinite(k.close)
+            ) {
                 const kline = new Kline(k.time, k.open, k.high, k.low, k.close, k.volume, k.time, k.time, true);
                 baseSer.addToVar(KVAR_NAME, kline);
             }
