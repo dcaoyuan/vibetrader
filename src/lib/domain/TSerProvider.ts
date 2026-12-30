@@ -3,13 +3,13 @@ import type { TVar } from "../timeseris/TVar";
 import type { IProvider, ISymbolInfo } from "pinets";
 
 export class TSerProvider implements IProvider {
-    data: Kline[];
+    private readonly kvar: TVar<Kline>;
 
     constructor(kvar: TVar<Kline>) {
-        this.data = kvar.toArray();
+        this.kvar = kvar;
     }
 
-    configure(config: unknown): void {
+    configure(_config: unknown): void {
 
     }
 
@@ -60,7 +60,45 @@ export class TSerProvider implements IProvider {
         return Promise.resolve(syminfo)
     }
 
-    async getMarketData(tickerId: string, timeframe: string, limit?: number, sDate?: number, eDate?: number): Promise<Kline[]> {
-        return this.data;
+    async getMarketData(
+        _tickerId: string,
+        _timeframe: string,
+        _limit?: number,
+        sDate?: number,
+        eDate?: number
+    ): Promise<Kline[]> {
+        const vals = this.kvar.values();
+        const size = vals.size();
+        if (size === 0) {
+            return [];
+        }
+
+        // Fast O(1)-tail path for PineTS.updateTail(context), which passes sDate = lastCandle.openTime
+        if (sDate !== undefined && Number.isFinite(sDate)) {
+            let startIdx = size;
+            for (let i = size - 1; i >= 0; i--) {
+                const k = vals.get(i);
+                if (!k) continue;
+                if (k.openTime < sDate) {
+                    break;
+                }
+                startIdx = i;
+            }
+            if (startIdx >= size) {
+                return [];
+            }
+            const tail: Kline[] = [];
+            for (let i = startIdx; i < size; i++) {
+                const k = vals.get(i);
+                if (!k) continue;
+                if (eDate !== undefined && Number.isFinite(eDate) && k.openTime > eDate) {
+                    break;
+                }
+                tail.push(k);
+            }
+            return tail;
+        }
+
+        return this.kvar.toArray();
     }
 }
